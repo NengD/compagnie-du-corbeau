@@ -411,8 +411,8 @@ msgstr "The chiefs are still running. The bounties went to others, faster or luc
 msgid "Les créanciers ont saisi les hauberts. La compagnie finit en cortège de valets, aux ordres de ceux qu'elle méprisait."
 msgstr "The creditors seized the hauberks. The company ends as a procession of valets, at the orders of those it despised."
 
-msgid "Les hommes de départ réclament une solde presque doublée, mais portent mailles, casque et bouclier."
-msgstr "The starting men demand nearly double wages, but wear mail, helmet and shield."
+msgid "Les hommes de départ coûtent près de deux fois la solde d'une compagnie ordinaire (environ 106 couronnes par jour), mais portent mailles, casque et bouclier."
+msgstr "The starting men cost nearly twice the pay of an ordinary company (about 106 crowns a day), but wear mail, helm and shield."
 
 msgid "Les réglages s'appliquent tout de suite ; les effets déjà à l'écran (particules, traces) changent à la prochaine bataille."
 msgstr "Settings apply immediately; effects already on screen (particles, marks) change at the next battle."

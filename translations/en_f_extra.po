@@ -45,3 +45,5 @@ msgstr "%s forms a shield wall"
 msgid "Confiant"
 msgstr "Confident"
 
+msgid "La caisse ne couvrira pas la solde de demain (%d couronnes pour %d) : trouvez un contrat ou des hommes partiront."
+msgstr "The strongbox will not cover tomorrow's pay (%d crowns for %d): find a contract or men will leave."

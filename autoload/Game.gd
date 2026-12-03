@@ -52,6 +52,7 @@ var faction_standing: Dictionary = Factions.default_standing()  ## réputation a
 var story_flags: Dictionary = {}  ## histoires : "story_<id>" = jour de début, et les repères posés par leurs choix {clé: jour}
 var pending_events: Array = []  ## suites d'histoires programmées : [{"id": étape, "due_day": jour}]
 var _food_warned: bool = false
+var _gold_warned: bool = false  ## l'avertissement « caisse presque vide » a été donné (réarmé quand l'or couvre deux jours de solde)
 var extras: Dictionary = {}  ## état persistant des fonctions récentes, un sous-dictionnaire par fonction (extras["chronicle"], extras["trade"]…) ; sauvegardé tel quel
 var difficulty: String = Data.DIFFICULTY_DEFAULT  ## niveau choisi à la création de la partie (voir core/difficulty.gd) ; ne change plus ensuite
 
@@ -102,6 +103,7 @@ func new_game(seed_value: int = -1, p_difficulty: String = "normal", p_options: 
 	story_flags = {}
 	pending_events = []
 	_food_warned = false
+	_gold_warned = false
 	news = ["La Compagnie du Corbeau est fondée. Cinq lames, peu de couronnes, beaucoup de routes."]
 	for k in Scenarios.start_men(extras):
 		roster.append(Contracts.make_merc(k, rng, _names()))
@@ -828,8 +830,15 @@ func advance_time(days: float) -> void:
 		var deserter: String = _pay_or_desert(1)
 		if deserter != "":
 			lines.append(deserter)
+			_gold_warned = true
 		else:
 			morale_add(0.3)  ## solde à jour
+			var due: int = wages()
+			if due > 0 and gold < due and not _gold_warned:  ## caisse presque vide : on prévient avant la première désertion
+				_gold_warned = true
+				lines.append(tr("La caisse ne couvrira pas la solde de demain (%d couronnes pour %d) : trouvez un contrat ou des hommes partiront.") % [gold, due])
+			elif gold >= due * 2:
+				_gold_warned = false
 		var patrol: String = _maybe_spawn_patrol()
 		if patrol != "":
 			lines.append(patrol)
