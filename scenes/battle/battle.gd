@@ -172,12 +172,14 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_alive = false
+	_unwire_state()
 	if _modal != null:
 		_modal.close()
 
 
 ## Lance (ou reprend) la bataille `s`.
 func start(s: BattleState, resumed: bool = false) -> void:
+	_unwire_state()
 	state = s
 	board.setup(s)
 	_fit_board()
@@ -207,8 +209,23 @@ func start(s: BattleState, resumed: bool = false) -> void:
 
 ## Branche les signaux de l'état courant (journal, renforts).
 func _wire_state() -> void:
-	state.logged.connect(func(_t: String, _c: String) -> void: _refresh_log())
-	state.reinforced.connect(_on_reinforced)
+	if not state.logged.is_connected(_on_logged):
+		state.logged.connect(_on_logged)
+	if not state.reinforced.is_connected(_on_reinforced):
+		state.reinforced.connect(_on_reinforced)
+
+
+func _unwire_state() -> void:
+	if state == null:
+		return
+	if state.logged.is_connected(_on_logged):
+		state.logged.disconnect(_on_logged)
+	if state.reinforced.is_connected(_on_reinforced):
+		state.reinforced.disconnect(_on_reinforced)
+
+
+func _on_logged(_t: String, _c: String) -> void:
+	_refresh_log()
 
 
 func _on_reinforced(arrivals: Array) -> void:
@@ -219,7 +236,7 @@ func _on_reinforced(arrivals: Array) -> void:
 
 
 func _pause(t: float) -> void:
-	if speed <= 0.0:
+	if speed <= 0.0 or not _alive or not is_inside_tree():
 		return
 	await get_tree().create_timer(t * speed).timeout
 
@@ -299,7 +316,9 @@ func _flee_turn(u: Unit) -> void:
 	state.say("%s prend la fuite !" % u.unit_name, "mor")
 	if not path.is_empty():
 		await _move_along(u, path, true)
-	if _alive and u.is_live():
+	if not _alive or not is_inside_tree():
+		return
+	if u.is_live():
 		state.leave_if_at_edge(u)
 	_refresh_all()
 	await _pause(0.2)
@@ -311,7 +330,11 @@ func _attack(a: Unit, d: Unit, free: bool = false, ability: String = "") -> Dict
 		morale_before[u.id] = u.morale
 	var res: Dictionary = state.attack(a, d, free, ability)
 	await board.attack_anim(a, d, bool(res["hit"]), ability)  # animation propre à l'arme (le résultat est déjà connu)
+	if not _alive or not is_inside_tree():
+		return res
 	await _pause(0.1)
+	if not _alive or not is_inside_tree():
+		return res
 	board.after_attack(a, d, res, ability)  # traces au sol, flèches plantées, poussière
 	var dv: UnitView = board.view_of(d)
 	if a.is_ranged():
@@ -403,6 +426,7 @@ func _undo_turn() -> void:
 	var ns: BattleState = TurnUndo.restore(state, _turn_snap, Game.difficulty, Game.extras)
 	if ns == null:
 		return
+	_unwire_state()
 	state = ns
 	Game.battle = ns
 	_turn_snap = {}
@@ -410,6 +434,7 @@ func _undo_turn() -> void:
 	board.setup(ns)
 	_fit_board()
 	_ability = ""
+	_use_slot = -1
 	_inspect = null
 	_hover = null
 	_reach = ns.reachable(ns.current)
@@ -424,6 +449,7 @@ func _undo_move() -> void:
 	if not _player_turn() or u == null or not state.undo_move(u):
 		return
 	_ability = ""
+	_use_slot = -1
 	_reach = state.reachable(u)
 	board.refresh_units()
 	_refresh_all()
@@ -505,12 +531,15 @@ func _swap_weapon(slot: int) -> void:
 	if _busy or state.current == null or not state.swap_weapon(state.current, slot):
 		return
 	_ability = ""
+	_use_slot = -1
 	_after_player_action()
 
 
 func _raise_shield() -> void:
 	if _busy:
 		return
+	_ability = ""
+	_use_slot = -1
 	state.raise_shield(state.current)
 	Sfx.play("shield_wall")
 	_after_player_action()
@@ -536,7 +565,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_help = null
 		else:
 			handled = false
-	elif _modal != null or _confirm_modal != null or state.over != "":
+	elif _modal != null or _confirm_modal != null or ModalOverlay.open_count > 0 or state.over != "":
 		handled = false
 	elif Keybinds.matches(ke, "help"):
 		_open_help()

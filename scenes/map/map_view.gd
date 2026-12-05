@@ -141,6 +141,8 @@ var _hover_ok: bool = false
 var _hover_path: Array[Vector2] = []
 var _hover_days: float = 0.0
 var _hover_cell: Vector2i = Vector2i(-1, -1)
+var _hover_goal: Vector2 = Vector2(-1, -1)
+var _hover_from: Vector2 = Vector2(-1, -1)
 var _hover_title: String = ""
 var _t: float = 0.0
 var zoom: float = 1.0  ## rapport à l'échelle de base (1 = tout le monde visible dans le grand monde)
@@ -989,10 +991,20 @@ func _paint_dynamic(l: Node2D) -> void:
 	bn2["primary"] = Banner.primary(Game.banner).to_html(false)  # ocre d'origine si aucune couleur choisie
 	var near_px: float = 45.0 / maxf(_stage.scale.x, 0.05)
 	var crowded: bool = false
-	for s2 in w.settlements + w.sites:
-		crowded = crowded or w.settlement_pos(s2).distance_to(w.player_pos) < near_px
-	for p2 in w.parties:
-		crowded = crowded or w.party_pos(p2).distance_to(w.player_pos) < near_px
+	for s2 in w.settlements:
+		if w.settlement_pos(s2).distance_to(w.player_pos) < near_px:
+			crowded = true
+			break
+	if not crowded:
+		for s2 in w.sites:
+			if w.settlement_pos(s2).distance_to(w.player_pos) < near_px:
+				crowded = true
+				break
+	if not crowded:
+		for p2 in w.parties:
+			if w.party_pos(p2).distance_to(w.player_pos) < near_px:
+				crowded = true
+				break
 	CompanyMarker.paint(l, w.player_pos, bn2, Game.company_name, GameTheme.title_font(), _t, animate, heading, vis, _stage.scale.x, 1.0 + (zoom - 1.0) * 0.15, crowded)
 
 
@@ -1098,9 +1110,12 @@ func _gui_input(event: InputEvent) -> void:
 		elif thing.get("kind", "") == "poi":
 			tooltip_text = poi_tooltip(w.poi_by_id(str(thing["id"])))
 		var cell: Vector2i = w.cell_of(goal)
+		var from_r: Vector2 = w.player_pos.round()
 		_hover = goal
-		if cell != _hover_cell or not thing.is_empty():
+		if cell != _hover_cell or goal != _hover_goal or from_r != _hover_from:
 			_hover_cell = cell
+			_hover_goal = goal
+			_hover_from = from_r
 			_hover_path = w.find_path(w.player_pos, goal)
 			_hover_ok = not _hover_path.is_empty()
 			_hover_days = w.path_days(_hover_path) if _hover_ok else 0.0

@@ -5,6 +5,7 @@ extends CanvasLayer
 
 var _fps: Label
 var _notice: Label
+var _settings: Node = null
 var _acc: float = 0.0
 var _notice_left: float = 0.0
 
@@ -34,23 +35,38 @@ func _ready() -> void:
 	_notice.add_theme_constant_override("outline_size", 6)
 	_notice.visible = false
 	add_child(_notice)
-	var st: Node = get_node_or_null("/root/Settings")
-	if st != null:
-		var msg: String = str(st.get("quality_notice"))
+	_settings = get_node_or_null("/root/Settings")
+	if _settings != null:
+		if _settings.has_signal("changed"):
+			_settings.connect("changed", _sync_process)
+		var msg: String = str(_settings.get("quality_notice"))
 		if msg != "":
 			show_notice(msg)
-			st.set("quality_notice", "")
+			_settings.set("quality_notice", "")
+	_sync_process()
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_settings) and _settings.has_signal("changed") and _settings.is_connected("changed", _sync_process):
+		_settings.disconnect("changed", _sync_process)
+
+
+func _sync_process() -> void:
+	var on: bool = is_instance_valid(_settings) and bool(_settings.get("show_fps"))
+	_fps.visible = on
+	set_process(on or _notice_left > 0.0)
 
 
 func show_notice(text: String) -> void:
 	_notice.text = text
 	_notice.visible = true
+	_notice.modulate.a = 1.0
 	_notice_left = 8.0
+	set_process(true)
 
 
 func _process(delta: float) -> void:
-	var st: Node = get_node_or_null("/root/Settings")
-	var on: bool = st != null and bool(st.get("show_fps"))
+	var on: bool = is_instance_valid(_settings) and bool(_settings.get("show_fps"))
 	_fps.visible = on
 	if on:
 		_acc += delta
@@ -62,3 +78,5 @@ func _process(delta: float) -> void:
 		_notice.modulate.a = clampf(_notice_left, 0.0, 1.0)
 		if _notice_left <= 0.0:
 			_notice.visible = false
+	if not on and _notice_left <= 0.0:
+		set_process(false)

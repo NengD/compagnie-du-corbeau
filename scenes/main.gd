@@ -67,14 +67,14 @@ func _ready() -> void:
 	_toast = AchievementToast.new()
 	add_child(_toast)
 	Game.achievement_unlocked.connect(_toast.show_achievement)
-	Game.save_failed.connect(func(reason: String) -> void: _toast.show_notice("Sauvegarde impossible", reason))
+	Game.save_failed.connect(_on_save_failed)
 
 	Game.changed.connect(_update_header)
 	Game.changed.connect(_check_scenario_end)
 	Game.location_changed.connect(_on_screen_change)
-	Game.battle_started.connect(func() -> void: _go(_show_battle.bind(false)))
+	Game.battle_started.connect(_on_battle_started)
 	Game.battle_finished.connect(_on_screen_change)
-	Game.battle_finished.connect(func() -> void: SummaryScreen.open(self, Game.last_battle_report))
+	Game.battle_finished.connect(_on_battle_finished_summary)
 	Settings.changed.connect(_apply_battle_speed)
 	if Game.roster.is_empty():
 		_show_menu()  # lancement : le menu principal décide (Continuer / Nouvelle partie / Charger…)
@@ -89,6 +89,41 @@ func _ready() -> void:
 		var boot := BootScreen.new()
 		boot.finished.connect(boot_layer.queue_free)
 		boot_layer.add_child(boot)
+
+
+func _exit_tree() -> void:
+	_cancel_fade()
+	if _toast != null and Game.achievement_unlocked.is_connected(_toast.show_achievement):
+		Game.achievement_unlocked.disconnect(_toast.show_achievement)
+	if Game.save_failed.is_connected(_on_save_failed):
+		Game.save_failed.disconnect(_on_save_failed)
+	if Game.changed.is_connected(_update_header):
+		Game.changed.disconnect(_update_header)
+	if Game.changed.is_connected(_check_scenario_end):
+		Game.changed.disconnect(_check_scenario_end)
+	if Game.location_changed.is_connected(_on_screen_change):
+		Game.location_changed.disconnect(_on_screen_change)
+	if Game.battle_started.is_connected(_on_battle_started):
+		Game.battle_started.disconnect(_on_battle_started)
+	if Game.battle_finished.is_connected(_on_screen_change):
+		Game.battle_finished.disconnect(_on_screen_change)
+	if Game.battle_finished.is_connected(_on_battle_finished_summary):
+		Game.battle_finished.disconnect(_on_battle_finished_summary)
+	if Settings.changed.is_connected(_apply_battle_speed):
+		Settings.changed.disconnect(_apply_battle_speed)
+
+
+func _on_save_failed(reason: String) -> void:
+	if is_instance_valid(_toast):
+		_toast.show_notice("Sauvegarde impossible", reason)
+
+
+func _on_battle_started() -> void:
+	_go(_show_battle.bind(false))
+
+
+func _on_battle_finished_summary() -> void:
+	SummaryScreen.open(self, Game.last_battle_report)
 
 
 # --- Fondu entre écrans ---
@@ -458,11 +493,14 @@ func _track_input_mode(event: InputEvent) -> void:
 	if not [KEY_TAB, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE].has(k):
 		return
 	UiKit.kb_mode = true
-	if Game.battle != null or get_viewport().gui_get_focus_owner() != null or get_viewport().gui_get_focus_owner() is LineEdit:
+	if Game.battle != null or get_viewport().gui_get_focus_owner() != null:
 		return
 	if k == KEY_SPACE or k == KEY_ENTER or k == KEY_KP_ENTER:
 		return  # sans focus, Espace / Entrée gardent leur sens habituel (fin de tour, etc.)
-	if UiKit.focus_first(_top_modal_layer() if _top_modal_layer() != null else _content):
+	var top: Node = _top_modal_layer()
+	if top == null and not _in_menu and Game.location == "" and not _company_open and not Game.game_over:
+		return  # sur la carte hors modale : Tab et flèches pilotent la carte et la caméra
+	if UiKit.focus_first(top if top != null else _content):
 		get_viewport().set_input_as_handled()
 
 
@@ -481,12 +519,14 @@ func _input(event: InputEvent) -> void:
 	_track_input_mode(event)
 	if event is InputEventKey and event.pressed and not event.echo and Keybinds.matches(event, "codex") and CodexScreen.can_open(self):
 		CodexScreen.open(self)  # touche F1 : encyclopédie (partout, hors saisie de texte et autre fenêtre)
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and Keybinds.matches(event, "inventory"):
 		_open_inventory()  # touche I : inventaire (hors menu, bataille et fenêtres ouvertes)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and Keybinds.matches(event, "journal") and not _in_menu and Game.battle == null and not Game.game_over and not Game.roster.is_empty() and _count_modals(self) == 0 and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		ChronicleScreen.open(self)  # touche J : journal de campagne et mémorial
+		get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
 		return

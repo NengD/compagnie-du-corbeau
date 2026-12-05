@@ -120,6 +120,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_help = null
 				get_viewport().set_input_as_handled()
 			return
+		if _modal_open():
+			return
 		if Keybinds.matches(event, "help"):
 			_open_help()
 			get_viewport().set_input_as_handled()
@@ -274,7 +276,8 @@ func _process(delta: float) -> void:
 	_pill_timer += delta
 	if _pill_timer > 0.5:
 		_pill_timer = 0.0
-		hud.refresh_pill()
+		if _speed > 0 and not Game.world.path.is_empty():
+			hud.refresh_pill()
 	if not Game.pending_event.is_empty():
 		_open_event()  ## le temps est en pause tant qu'un événement attend un choix
 		return

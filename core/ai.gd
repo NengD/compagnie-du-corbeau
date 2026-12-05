@@ -200,6 +200,8 @@ static func next_action(s: BattleState, u: Unit, memo: Dictionary) -> Dictionary
 				memo["n"] = n + 1
 				if br["type"] == "move":
 					memo["moved"] = true
+				elif br["type"] == "open" or br["type"] == "hit_object":
+					memo.erase("field")
 				return br
 		var best: Variant = null
 		var best_score: float = eval_pos(s, u, u.hex, field)

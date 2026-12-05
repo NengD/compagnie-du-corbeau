@@ -460,13 +460,17 @@ static func resolve(extras: Dictionary, choice: String, roster: Array, rng: Rand
 					res["morale"] = 8.0
 					_bond_all(a, roster, 1)
 					lines.append("Vous parlez de la route faite, des primes à venir. %s baisse la tête et reste." % an)
-				else:
-					_leave(a, roster, int(ctx.get("gold", 0)), res)
+				elif _leave(a, roster, int(ctx.get("gold", 0)), res):
 					lines.append("Vos mots tombent à plat : %s s'en va avec sa part." % an)
+				else:
+					res["morale"] = -4.0
+					lines.append("Vos mots tombent à plat ; trop peu nombreux pour partir seul, %s reste à contrecœur." % an)
 			"mutiny:let":
-				_leave(a, roster, int(ctx.get("gold", 0)), res)
 				res["morale"] = float(res["morale"]) + 4.0
-				lines.append("Vous laissez partir %s, sans haine. Les autres respirent." % an)
+				if _leave(a, roster, int(ctx.get("gold", 0)), res):
+					lines.append("Vous laissez partir %s, sans haine. Les autres respirent." % an)
+				else:
+					lines.append("%s hésite puis demeure : la compagnie est trop réduite pour se séparer." % an)
 	if not (res["leave"] as Array).is_empty():
 		st["mutinies"] = int(st["mutinies"]) + 1
 		res["chron"] = "Mutinerie : %s quitte la compagnie avec son équipement et %d couronnes." % [an, -int(res["gold"])]
@@ -481,8 +485,9 @@ static func _bond_pair_minus(a: Unit, b: Unit, d: int) -> void:
 
 
 ## Le mutin part : son équipement l'accompagne (rien n'est repris à la réserve) et il emporte au plus 10 % de l'or.
-static func _leave(a: Unit, roster: Array, gold: int, res: Dictionary) -> void:
+static func _leave(a: Unit, roster: Array, gold: int, res: Dictionary) -> bool:
 	if a == null or roster.size() < CampLifeData.MUTINY_MIN_MEN:
-		return
+		return false
 	(res["leave"] as Array).append(a.id)
 	res["gold"] = -mini(CampLifeData.MUTINY_GOLD_CAP, int(float(maxi(0, gold)) * CampLifeData.MUTINY_GOLD_SHARE))
+	return true

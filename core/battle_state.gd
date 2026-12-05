@@ -722,6 +722,7 @@ func end_battle(result: String) -> void:
 	if result == "win":
 		for u in units:
 			if u.side == "e" and u.is_live():
+				u.surrendered = true
 				u.escaped = true
 		say("Victoire. Le champ est à vous.", "sys")
 	elif result == "retreat":
@@ -1029,12 +1030,7 @@ func _apply_ability_effects(a: Unit, d: Unit, ab: Dictionary, res: Dictionary) -
 
 ## Mort due au décor (feu, piège) : sans tueur.
 func kill_env(d: Unit, cause: String) -> void:
-	d.hp = 0
-	d.dead = true
-	d.shield_wall = false
-	corpses.append(d.hex)
-	Orders.on_unit_lost(self, d)
-	say("%s succombe à %s." % [d.unit_name, cause], "death")
+	_kill(d, null, cause)
 
 
 func morale_test(u: Unit, modifier: int, why: String) -> void:
@@ -1111,9 +1107,18 @@ func step(u: Unit, to: Vector2i) -> bool:
 	u.ap -= int(c["ap"])
 	u.fat += int(c["fat"])
 	u.moved_cells += 1
+	var hp_before: int = u.hp
+	var arm_h_before: int = u.arm_h
+	var arm_b_before: int = u.arm_b
+	var morale_before: int = u.morale
+	var statuses_before: Dictionary = u.statuses.duplicate()
+	var obj_before: String = Scenery.kind_at(cells, to)
 	var stop: bool = Scenery.on_enter(self, u) or not u.is_live()
 	if not u.statuses.is_empty():
 		Statuses.on_move(self, u)  ## l'eau éteint la brûlure
+	if stop or u.hp != hp_before or u.arm_h != arm_h_before or u.arm_b != arm_b_before or u.morale != morale_before \
+			or u.statuses != statuses_before or Scenery.kind_at(cells, to) != obj_before:
+		undo = {}
 	if not stop:
 		_spear_wall(u, prev)
 	return stop or not u.is_live()
@@ -1153,7 +1158,7 @@ func move_along(u: Unit, path: Array[Vector2i], record_undo: bool = false) -> bo
 
 ## Mémorise la situation de `u` avant un déplacement du joueur, pour `undo_move`. À appeler avant les attaques d'opportunité.
 func begin_move(u: Unit) -> void:
-	undo = {"id": u.id, "hex": u.hex, "ap": u.ap, "fat": u.fat}
+	undo = {"id": u.id, "hex": u.hex, "ap": u.ap, "fat": u.fat, "moved": u.moved_cells}
 
 
 ## Le dernier déplacement de `u` peut-il être annulé ? (pas d'attaque, de capacité ou d'équipement depuis ; case de départ libre)
@@ -1171,6 +1176,7 @@ func undo_move(u: Unit) -> bool:
 	u.hex = undo["hex"]
 	u.ap = int(undo["ap"])
 	u.fat = int(undo["fat"])
+	u.moved_cells = int(undo.get("moved", 0))
 	undo = {}
 	new_log_group()
 	say("%s revient sur ses pas." % u.unit_name, "miss")
@@ -1343,9 +1349,9 @@ func to_dict() -> Dictionary:
 		corpse_list.append([h.x, h.y])
 	return {
 		"width": width, "height": height, "cells": cell_list, "units": unit_list, "queue": q_ids,
-		"round": round_no, "current": current.id if current else -1, "log": log_lines, "xp": xp,
-		"corpses": corpse_list, "over": over, "contract": contract, "biome": biome,
-		"undo": ({"id": undo["id"], "hex": [undo["hex"].x, undo["hex"].y], "ap": undo["ap"], "fat": undo["fat"]} if not undo.is_empty() else {}),
+		"round": round_no, "current": current.id if current else -1, "log": log_lines.duplicate(true), "xp": xp.duplicate(),
+		"corpses": corpse_list, "over": over, "contract": contract.duplicate(true), "biome": biome,
+		"undo": ({"id": undo["id"], "hex": [undo["hex"].x, undo["hex"].y], "ap": undo["ap"], "fat": undo["fat"], "moved": int(undo.get("moved", 0))} if not undo.is_empty() else {}),
 		"log_group": log_group, "wear_mult": wear_mult, "difficulty": difficulty,
 		"battle_type": battle_type, "night": night, "sight_radius": sight_radius, "rain": rain, "objectives": objectives.duplicate(true),
 		"reserve": reserve.duplicate(), "hold_rounds": hold_rounds, "start_party": start_party, "raised": raised, "extras": extras.duplicate(true), "orders": orders.duplicate(true),
@@ -1407,6 +1413,6 @@ static func from_dict(d: Dictionary, p_rng: RandomNumberGenerator) -> BattleStat
 	s.wear_mult = float(d.get("wear_mult", 1.0))
 	var ud: Dictionary = d.get("undo", {})
 	if not ud.is_empty() and (ud["hex"] as Array).size() == 2:
-		s.undo = {"id": int(ud["id"]), "hex": Vector2i(int(ud["hex"][0]), int(ud["hex"][1])), "ap": int(ud["ap"]), "fat": int(ud["fat"])}
+		s.undo = {"id": int(ud["id"]), "hex": Vector2i(int(ud["hex"][0]), int(ud["hex"][1])), "ap": int(ud["ap"]), "fat": int(ud["fat"]), "moved": int(ud.get("moved", 0))}
 	s.rec = BattleLog.start(s, true)  # une bataille reprise : la rediffusion commence à la reprise
 	return s

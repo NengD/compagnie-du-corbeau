@@ -152,8 +152,10 @@ func _restore_scroll(sc: ScrollContainer, value: int) -> void:
 	if not is_inside_tree():
 		return  # l'écran a été retiré pendant la reconstruction (nouvelle partie, changement d'écran)
 	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	await get_tree().process_frame
-	if is_instance_valid(sc):
+	if is_instance_valid(sc) and is_inside_tree():
 		sc.scroll_vertical = value
 
 
@@ -215,8 +217,10 @@ func _build_company(root: VBoxContainer) -> void:
 		rest_b.pressed.connect(Game.rest)
 		actions.add_child(rest_b)
 		var rc: int = Game.repair_cost()
-		var rep_b := UiKit.button("Réparer armures, armes et boucliers (%d couronnes)" % rc)
-		rep_b.disabled = rc <= 0 or Game.gold < rc
+		var need_ammo: int = int(Ammo.refill(Game.roster, Ammo.reserve_of(Game.extras))["pieces"])
+		var rep_label: String = "Réparer armures, armes et boucliers (%d couronnes)" % rc if rc > 0 else ("Remplir les carquois (réserve)" if need_ammo > 0 else "Réparer armures, armes et boucliers (0 couronnes)")
+		var rep_b := UiKit.button(rep_label)
+		rep_b.disabled = (rc <= 0 and need_ammo <= 0) or Game.gold < rc
 		rep_b.pressed.connect(func() -> void:
 			Game.repair()
 			Sfx.play("repair"))
@@ -290,7 +294,7 @@ func _roster_card(flow: Node, m: Unit, index: int) -> void:
 	var c := UiKit.card(flow, CARD_W)
 	var reserve: String = " · en réserve" if Formation.is_reserve(int(Game.formation_slots().get(m.id, -1))) else ""
 	_who_header(c, m, "%s · %d victime%s · solde %d/jour%s" % [m.background, m.kills, "s" if m.kills > 1 else "", m.wage, reserve], true)
-	var prev: int = int(Data.XP_THRESHOLDS[m.level])
+	var prev: int = int(Data.XP_THRESHOLDS[mini(m.level, Data.XP_THRESHOLDS.size() - 1)])
 	var nxt: int = int(Data.XP_THRESHOLDS[m.level + 1]) if m.level + 1 < Data.XP_THRESHOLDS.size() else prev + 1
 	c.add_child(UiKit.bars(m, [StatBar.new("Exp.", m.xp - prev, nxt - prev, GameTheme.GOLD)]))
 	c.add_child(UiKit.stats_grid(m))

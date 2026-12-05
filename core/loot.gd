@@ -280,13 +280,14 @@ static func equip(u: Unit, it: Dictionary) -> Array:
 	var removed: Array = []
 	match str(it["kind"]):
 		"weapon":
+			var old_weapon: String = u.weapon
 			if Data.WPN[u.weapon]["price"] > 0:
 				removed.append(weapon_item(u))
 			u.weapon = str(it["key"])
 			u.weapon_q = grade_of(it)
 			u.weapon_dur = dur_of(it) if it.has("dur") else -1
 			u.weapon_kills = Legends.kills_of(it)
-			u.ammo = u.full_ammo()
+			u.on_weapon_changed(old_weapon)
 			if not bool(Data.WPN[u.weapon]["h1"]) and u.shield:
 				u.shield = false
 				removed.append(shield_item(u))
@@ -298,26 +299,26 @@ static func equip(u: Unit, it: Dictionary) -> Array:
 			u.shield_dur = dur_of(it) if it.has("dur") else -1
 		"head":
 			if u.head != "none":
-				removed.append(ItemGrade.with_grade(item("head", u.head), u.head_q))
+				removed.append(head_item(u))
 			u.head = str(it["key"])
 			u.head_q = grade_of(it)
-			u.arm_h = u.head_armor_max()
+			u.arm_h = armor_of(it)
 		"body":
 			if u.body != "none":
-				removed.append(ItemGrade.with_grade(item("body", u.body), u.body_q))
+				removed.append(body_item(u))
 			u.body = str(it["key"])
 			u.body_q = grade_of(it)
-			u.arm_b = u.body_armor_max()
+			u.arm_b = armor_of(it)
 		"arms", "legs":
 			var s: String = str(it["kind"])
 			if Limbs.worn(u, s):
-				removed.append(ItemGrade.with_grade(item(s, Limbs.key_of(u, s)), Limbs.grade(u, s)))
+				removed.append(Limbs.piece_item(u, s))
 			if s == "arms":
 				u.arms = str(it["key"])
 			else:
 				u.legs = str(it["key"])
 			Limbs.set_grade(u, s, grade_of(it))
-			Limbs.set_cur(u, s, Limbs.armor_max(u, s))
+			Limbs.set_cur(u, s, armor_of(it))
 	return removed
 
 

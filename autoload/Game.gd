@@ -79,6 +79,9 @@ func new_game(seed_value: int = -1, p_difficulty: String = "normal", p_options: 
 	inventory = []
 	pending_loot = []
 	pending_loot_ready = false
+	last_battle_report = {}
+	shop_error = ""
+	_goal_lines = []
 	Unit.next_id = 1
 	gold = Difficulty.start_gold(difficulty)
 	day = 1
@@ -439,8 +442,12 @@ func apply_captives(choice: String) -> String:
 	if cap.is_empty() or not Captives.CHOICES.has(choice):
 		return ""
 	var e: Dictionary = Captives.effects(cap, choice)
-	gold += int(e["gold"])
-	renown += int(e["renown"])
+	var g_gain: int = int(e["gold"])
+	if g_gain > 0:
+		_earn(g_gain)
+	elif g_gain < 0:
+		gold += g_gain
+	var r_gain: int = gain_renown(int(e["renown"])) if int(e["renown"]) != 0 else 0
 	if float(e["morale"]) != 0.0:
 		morale_add(float(e["morale"]))
 	for k in e["standing"]:
@@ -449,8 +456,8 @@ func apply_captives(choice: String) -> String:
 	var line: String = str(e["line"])
 	if last_battle_report.has("captives"):
 		last_battle_report["captives"]["outcome"] = line
-		last_battle_report["gold"] = int(last_battle_report.get("gold", 0)) + int(e["gold"])
-		last_battle_report["renown"] = int(last_battle_report.get("renown", 0)) + int(e["renown"])
+		last_battle_report["gold"] = int(last_battle_report.get("gold", 0)) + g_gain
+		last_battle_report["renown"] = int(last_battle_report.get("renown", 0)) + r_gain
 	add_news([line])
 	save()
 	changed.emit()
@@ -702,7 +709,7 @@ func _restock(s: Dictionary) -> void:
 	_apply_factions(s)
 	for c in s["contracts"]:
 		c["pay"] = Difficulty.pay(difficulty, int(c["pay"]))  ## prime selon la difficulté (neutre en « normal »), après les modificateurs de faction
-	Scenarios.adjust_contracts(extras, s["contracts"])  # scénario « chasseurs de primes » ; sans effet sinon
+	Scenarios.adjust_contracts(extras, s["contracts"], world)  # scénario « chasseurs de primes » ; sans effet sinon
 
 
 ## Employeur des contrats, primes selon la réputation, recrues d'élite et marchand rare chez un allié. Aléa local : `rng` reste intact.
@@ -1352,10 +1359,12 @@ func hire_heir(hid: int) -> bool:
 
 func repair() -> void:
 	var c: int = repair_cost()
-	if location == "" or c <= 0 or gold < c:
-		return
-	_spend(c)
 	var qr: Dictionary = Ammo.reserve_of(extras)
+	var need_ammo: int = int(Ammo.refill(roster, qr)["pieces"])
+	if location == "" or (c <= 0 and need_ammo <= 0) or gold < c:
+		return
+	if c > 0:
+		_spend(c)
 	var refilled: Dictionary = Ammo.refill(roster, qr, true)  ## carquois pleins (réserve d'abord)
 	Ammo.store_reserve(extras, qr)
 	for m in roster:
@@ -1364,7 +1373,10 @@ func repair() -> void:
 		Limbs.restore_all(m)
 		m.weapon_dur = -1
 		m.shield_dur = -1
-	add_news(["Armures, armes et boucliers réparés pour %d couronnes%s." % [c, (" ; carquois remplis (+%d)" % int(refilled["pieces"])) if int(refilled["pieces"]) > 0 else ""]])
+	if c > 0:
+		add_news(["Armures, armes et boucliers réparés pour %d couronnes%s." % [c, (" ; carquois remplis (+%d)" % int(refilled["pieces"])) if int(refilled["pieces"]) > 0 else ""]])
+	else:
+		add_news(["Carquois remplis depuis la réserve (+%d)." % int(refilled["pieces"])])
 	_after_change()
 
 
@@ -2386,6 +2398,9 @@ func from_dict(d: Dictionary) -> void:
 	if typeof(ex) == TYPE_DICTIONARY:
 		extras = (ex as Dictionary).duplicate(true)
 	_food_warned = false
+	_gold_warned = false
+	shop_error = ""
+	_goal_lines = []
 	Factions.assign_owners(world)  ## propriétaires des lieux (anciennes sauvegardes)
 	last_battle_report = {}
 	var lbr: Variant = d.get("last_battle_report", {})
@@ -2468,8 +2483,8 @@ func save_to_slot(n: int) -> bool:
 	return _write_json_safe(slot_path(n), d)
 
 
-func load_slot(n: int) -> bool:
-	if not _valid_slot(n) or (n > 0 and Ironman.blocks_slots(extras)) or not _load_path(slot_path(n)):
+func load_slot(n: int, from_menu: bool = false) -> bool:
+	if not _valid_slot(n) or (n > 0 and not from_menu and Ironman.blocks_slots(extras)) or not _load_path(slot_path(n)):
 		return false
 	save()  # la partie chargée devient l'autosave (sans effet si `autosave` est faux)
 	return true

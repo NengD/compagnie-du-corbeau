@@ -284,7 +284,13 @@ static func _add_place(w: World, g: RandomNumberGenerator, owner: String, kind: 
 		nm = str(f["capital"])
 	else:
 		var pool: Array = (f["places"] as Array).duplicate()
-		pool.shuffle()
+		var name_rng := RandomNumberGenerator.new()
+		name_rng.seed = g.seed ^ (owner.hash() * 31 + w.settlements.size() * 997)
+		for pi in range(pool.size() - 1, 0, -1):
+			var pj: int = name_rng.randi() % (pi + 1)
+			var tmp: Variant = pool[pi]
+			pool[pi] = pool[pj]
+			pool[pj] = tmp
 		for c in pool:
 			if not used.has(str(c)):
 				nm = str(c)
@@ -310,6 +316,7 @@ static func _repair_territories(w: World) -> void:
 		var comps: Dictionary = Territory.components(lab)
 		var changed: bool = false
 		var n: int = int(lab["w"])
+		var h: int = int(lab["h"])
 		var cell: float = World.CELL * 2.0
 		var own: PackedByteArray = lab["own"]
 		for key in comps:
@@ -322,22 +329,30 @@ static func _repair_territories(w: World) -> void:
 				var votes: Dictionary = {}
 				for idx in list[ci]:
 					members[idx] = true
-					for off in [1, -1, n, -n]:
-						var q: int = int(idx) + int(off)
-						if q >= 0 and q < own.size() and own[q] != 0 and not members.has(q):
+					var ix: int = int(idx) % n
+					var iy: int = int(idx) / n
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var nx: int = ix + d.x
+						var ny: int = iy + d.y
+						if nx < 0 or nx >= n or ny < 0 or ny >= h:
+							continue
+						var q: int = ny * n + nx
+						if own[q] != 0 and not members.has(q):
 							var kk: String = str((lab["keys"] as Array)[own[q] - 1])
 							if kk != str(key):
 								votes[kk] = int(votes.get(kk, 0)) + 1
 				if votes.is_empty():
 					continue
 				var best: String = ""
-				var bv: int = -1
+				var bv: int = -(1 << 30)
 				var counts: Dictionary = Territory.place_counts(w)
 				for kk in votes:
 					var score: int = int(votes[kk]) - (100000 if int(counts.get(kk, 0)) >= 6 else 0)  # on évite les factions déjà au complet
 					if score > bv:
 						bv = score
 						best = str(kk)
+				if best == "":
+					continue
 				for s in w.settlements:
 					if str(s.get("owner", "")) != str(key):
 						continue

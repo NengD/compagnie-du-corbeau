@@ -377,6 +377,8 @@ func _apply_display() -> void:
 ## Dit au joueur ce que l'écran a réellement accepté (le système peut ajuster ou refuser une taille).
 func _report_size(values: Dictionary) -> void:
 	for i in 4:
+		if not is_instance_valid(_host) or not _host.is_inside_tree():
+			return
 		await _host.get_tree().process_frame
 	if _size_info == null or not is_instance_valid(_size_info):
 		return
@@ -421,7 +423,7 @@ func _ask_keep(before: Dictionary) -> void:
 			revert.call()
 		else:
 			info.text = "Retour à l'affichage précédent dans %d s." % left[0])
-	timer.autostart = true
+	timer.start()
 
 
 ## L'autoload Settings, retrouvé par son chemin (le script reste chargeable dans les tests `-s`).

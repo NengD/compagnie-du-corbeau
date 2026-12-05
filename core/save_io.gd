@@ -80,8 +80,7 @@ static func write_safe(path: String, d: Dictionary) -> bool:
 	f.flush()
 	f.close()
 	var written: String = FileAccess.get_file_as_string(tmp)
-	var check := JSON.new()
-	if written.length() != text.length() or check.parse(written) != OK:
+	if written != text:
 		last_error = "fichier temporaire incomplet (disque plein ?)"
 		push_warning("Sauvegarde abandonnée : %s" % last_error)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
@@ -90,6 +89,7 @@ static func write_safe(path: String, d: Dictionary) -> bool:
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".bak"))
 	var err: int = DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path))
 	if err != OK:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 		last_error = "renommage impossible (%s)" % error_string(err)
 		push_warning("Sauvegarde impossible : %s" % last_error)
 		return false

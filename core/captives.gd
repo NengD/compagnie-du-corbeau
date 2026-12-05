@@ -24,7 +24,7 @@ static func collect(b: BattleState, win: bool) -> Dictionary:
 	var men: Array = []
 	for x in b.units:
 		var u: Unit = x
-		if u.side == "p" or u.dead or u.escaped or u.hp <= 0 or u.is_cart():
+		if u.side == "p" or u.dead or (u.escaped and not u.surrendered) or u.hp <= 0 or u.is_cart():
 			continue
 		if not ELIGIBLE_FACTIONS.has(u.faction) or u.morale > MAX_MORALE:
 			continue

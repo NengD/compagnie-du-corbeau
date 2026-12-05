@@ -71,6 +71,7 @@ var fat: int = 0
 var morale: int = 3
 var dead: bool = false
 var escaped: bool = false
+var surrendered: bool = false
 var shield_wall: bool = false
 var waited: bool = false
 var turn_round: int = 0
@@ -344,6 +345,7 @@ func reset_for_battle() -> void:
 	morale = 3
 	dead = false
 	escaped = false
+	surrendered = false
 	shield_wall = false
 	waited = false
 	turn_round = 0
@@ -466,6 +468,8 @@ func combat_dict() -> Dictionary:
 	})
 	if not statuses.is_empty():
 		d["statuses"] = statuses.duplicate()  ## clé absente = aucun état
+	if surrendered:
+		d["surrendered"] = true
 	return d
 
 
@@ -476,6 +480,7 @@ static func from_combat_dict(d: Dictionary) -> Unit:
 	u.morale = int(d.get("morale", 3))
 	u.dead = bool(d.get("dead", false))
 	u.escaped = bool(d.get("escaped", false))
+	u.surrendered = bool(d.get("surrendered", false))
 	u.shield_wall = bool(d.get("shield_wall", false))
 	u.waited = bool(d.get("waited", false))
 	u.turn_round = int(d.get("turn_round", 0))

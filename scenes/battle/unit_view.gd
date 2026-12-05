@@ -63,16 +63,22 @@ func _process(delta: float) -> void:
 	_apply_pose()
 
 
+static var _battle_script_checked: bool = false
+static var _battle_script: GDScript = null
+
+
 ## Vitesse des animations de BattleScreen (0 = sans délai). Accès dynamique : battle.gd dépend de l'autoload Game,
 ## qu'un script `-s` ne peut pas compiler.
 static func _speed() -> float:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	if tree == null or not tree.root.has_node("Game"):
 		return 0.0
-	var bs: Variant = load("res://scenes/battle/battle.gd")
-	if bs is GDScript and (bs as GDScript).can_instantiate():
-		return float(bs.speed)
-	return 0.0  # battle.gd ne compile pas (script `-s` sans autoloads) : pas d'animation
+	if not _battle_script_checked:
+		_battle_script_checked = true
+		var bs: Variant = load("res://scenes/battle/battle.gd")
+		if bs is GDScript and (bs as GDScript).can_instantiate():
+			_battle_script = bs as GDScript
+	return float(_battle_script.speed) if _battle_script != null else 0.0  # battle.gd ne compile pas (script `-s` sans autoloads) : pas d'animation
 
 
 ## Respiration idle (étirement vertical depuis les pieds) + décalage d'animation + flash de coup.
@@ -111,6 +117,7 @@ func refresh() -> void:
 	if _fading:
 		return
 	visible = unit.is_live()
+	set_process(unit.is_live())
 	modulate.a = 0.65 if unit.morale == 0 else 1.0
 	figure.refresh()
 	queue_redraw()
@@ -139,12 +146,15 @@ func _fade_out() -> void:
 	tw.tween_interval(0.35 * sp)  # le corps reste au sol un instant
 	tw.tween_property(self, "modulate:a", 0.0, 0.3 * sp)
 	await tw.finished
+	if not is_instance_valid(self):
+		return
 	_fading = false
 	_fall = 0.0
 	_kneel = 0.0
 	_lean = 0.0
 	_off = Vector2.ZERO
 	visible = unit.is_live()
+	set_process(unit.is_live())
 	modulate.a = 0.65 if unit.morale == 0 else 1.0
 	queue_redraw()
 
@@ -152,6 +162,8 @@ func _fade_out() -> void:
 ## Impact du corps au sol : nuage de poussière (sans effet si les particules sont coupées).
 func _thud() -> void:
 	var b: Node = get_parent()
+	if b != null and not (b.get("fx") is BattleFx):
+		b = b.get_parent()
 	if b != null and b.get("fx") is BattleFx:
 		(b.get("fx") as BattleFx).thud(position)
 

@@ -144,7 +144,11 @@ func _say(text: String) -> void:
 	_notice_token += 1
 	var token: int = _notice_token
 	queue_redraw()
+	if not is_inside_tree():
+		return
 	get_tree().create_timer(2.8).timeout.connect(func() -> void:
+		if not is_instance_valid(self) or not is_inside_tree():
+			return
 		if token == _notice_token:
 			_notice = ""
 			queue_redraw())

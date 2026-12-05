@@ -12,6 +12,7 @@ const DIRS: Array = ["res://assets/audio", "res://assets/sprites"]
 const EXTS: Array = ["ogg", "wav", "mp3", "svg", "png"]
 
 var _paths: Array[String] = []
+var _fetched: Dictionary = {}
 var _bar: ProgressBar
 var _time: float = 0.0
 var _done: bool = false
@@ -70,14 +71,22 @@ func _ready() -> void:
 		ResourceLoader.load_threaded_request(p)
 
 
+func _input(event: InputEvent) -> void:
+	if not _done and event is InputEventKey:
+		get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	if _done:
 		return
 	_time += delta
 	var loaded: int = 0
 	for p in _paths:
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		var st: int = ResourceLoader.load_threaded_get_status(p)
+		if st != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			loaded += 1
+			if st == ResourceLoader.THREAD_LOAD_LOADED and not _fetched.has(p):
+				_fetched[p] = ResourceLoader.load_threaded_get(p)
 	var ratio: float = 1.0 if _paths.is_empty() else float(loaded) / _paths.size()
 	_bar.value = lerpf(_bar.value, minf(ratio, _time / MIN_TIME), 0.25)
 	if (ratio >= 1.0 and _time >= MIN_TIME) or _time >= MAX_TIME:

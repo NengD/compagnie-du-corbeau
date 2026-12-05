@@ -228,6 +228,12 @@ func set_paused(on: bool) -> void:
 # --- Musique ---
 
 func music(name: String) -> void:
+	if _duck_tween != null and is_instance_valid(_duck_tween):
+		_duck_tween.kill()
+		_duck_tween = null
+	if duck_db != 0.0:
+		duck_db = 0.0
+		_apply_volumes()
 	var same: bool = current_music == name
 	current_music = name
 	if not enabled or not TRACKS.has(name):
@@ -267,7 +273,10 @@ func _set_ambience(file: String) -> void:
 			_fade(_ambience, -60.0, FADE, true)
 		return
 	var stream := _load(MUSIC_DIR + file, true)
-	if stream == null or (_ambience.playing and _ambience.stream == stream and _ambience.volume_db > -50.0):
+	if stream == null:
+		return
+	if _ambience.playing and _ambience.stream == stream:
+		_fade(_ambience, -14.0, FADE)
 		return
 	_ambience.stream = stream
 	_ambience.volume_db = -60.0
@@ -309,7 +318,10 @@ func _load(path: String, loop: bool) -> AudioStream:
 				var w := s as AudioStreamWAV
 				w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 				w.loop_begin = 0
-				w.loop_end = w.data.size() / (2 if w.format == AudioStreamWAV.FORMAT_16_BITS else 1) / (2 if w.stereo else 1)
+				if w.format == AudioStreamWAV.FORMAT_8_BITS or w.format == AudioStreamWAV.FORMAT_16_BITS:
+					w.loop_end = w.data.size() / (2 if w.format == AudioStreamWAV.FORMAT_16_BITS else 1) / (2 if w.stereo else 1)
+				else:
+					w.loop_end = int(round(w.get_length() * float(w.mix_rate)))
 	_cache[path] = s
 	return s
 
@@ -351,7 +363,14 @@ func _apply_volumes() -> void:
 		sfx_volume = float(s.get("sfx_volume") if s.get("sfx_volume") != null else sfx_volume)
 	if not enabled:
 		return
+	var bus_music: int = AudioServer.get_bus_index(BUS_MUSIC)
+	var bus_sfx: int = AudioServer.get_bus_index(BUS_SFX)
+	AudioServer.set_bus_mute(0, master_volume <= 0.0001)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
 	var extra: float = duck_db + (PAUSE_DB if paused else 0.0)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_MUSIC), linear_to_db(maxf(music_volume, 0.0001)) + extra)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_SFX), linear_to_db(maxf(sfx_volume, 0.0001)))
+	if bus_music != -1:
+		AudioServer.set_bus_mute(bus_music, music_volume <= 0.0001)
+		AudioServer.set_bus_volume_db(bus_music, linear_to_db(maxf(music_volume, 0.0001)) + extra)
+	if bus_sfx != -1:
+		AudioServer.set_bus_mute(bus_sfx, sfx_volume <= 0.0001)
+		AudioServer.set_bus_volume_db(bus_sfx, linear_to_db(maxf(sfx_volume, 0.0001)))

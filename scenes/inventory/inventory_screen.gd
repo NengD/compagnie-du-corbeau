@@ -355,7 +355,7 @@ func show_menu(loc: Dictionary, pos: Vector2) -> void:
 		pm.add_item("Ranger dans la réserve", 10)
 		pm.set_item_disabled(0, not editable())
 		var is_bag: bool = str(loc["slot"]).begins_with("bag")
-		if is_bag:
+		if is_bag and str(it.get("kind", "")) != "tool":
 			pm.add_item("Prendre en main", 11)
 			pm.set_item_disabled(1, not editable())
 		pm.id_pressed.connect(_slot_action.bind(loc, it))
@@ -396,7 +396,9 @@ func _report(res: Dictionary, ok_text: String = "") -> void:
 		message(str(res["msg"]), false)
 
 
-func _input(event: InputEvent) -> void:
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_top_modal():
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if Keybinds.matches(event, "inventory"):

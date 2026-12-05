@@ -141,10 +141,10 @@ func _place_settlements() -> void:
 	var min_dist: float = 260.0
 	var tries: int = 0
 	var total: int = CITIES + VILLAGES
-	while settlements.size() < total:
+	while settlements.size() < total and tries < 10000:
 		tries += 1
 		if tries % 150 == 0:
-			min_dist = maxf(120.0, min_dist - 20.0)
+			min_dist = maxf(80.0, min_dist - 20.0)
 		var p := Vector2(rng.randf_range(80.0, size.x - 80.0), rng.randf_range(80.0, size.y - 80.0))
 		if terrain_at(p) != T.PLAIN:
 			continue
@@ -157,7 +157,7 @@ func _place_settlements() -> void:
 			continue
 		var i: int = settlements.size()
 		settlements.append({
-			"id": "s%d" % i, "name": str(names[i]), "kind": "city" if i < CITIES else "village",
+			"id": "s%d" % i, "name": str(names[i % names.size()]), "kind": "city" if i < CITIES else "village",
 			"x": p.x, "y": p.y, "price_mult": snappedf(rng.randf_range(0.9, 1.15), 0.01),
 			"restock_day": 0, "contracts": [], "recruits": [], "standing": 0,
 		})
@@ -285,12 +285,12 @@ func _ensure_connected() -> void:
 
 
 func _carve_straight(base: Vector2, p: Vector2) -> void:
-	var steps: int = int(base.distance_to(p) / (CELL * 0.5))
+	var steps: int = maxi(1, int(base.distance_to(p) / (CELL * 0.5)))
 	for k in steps + 1:
-		var q: Vector2 = base.lerp(p, float(k) / steps)
+		var q: Vector2 = base.lerp(p, float(k) / float(steps))
 		var c: Vector2i = cell_of(q)
 		for dx in [-1, 0, 1]:
-			for dy in [-1, 0]:
+			for dy in [-1, 0, 1]:
 				var n := Vector2i(c.x + dx, c.y + dy)
 				if n.x > 0 and n.y > 0 and n.x < gw - 1 and n.y < gh - 1 and COST[terrain[n.y * gw + n.x]] <= 0.0:
 					terrain[n.y * gw + n.x] = T.PLAIN

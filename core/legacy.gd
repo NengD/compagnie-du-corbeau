@@ -177,16 +177,21 @@ static func heirloom_by_id(extras: Dictionary, id: int) -> Dictionary:
 	return {}
 
 
-## Objets de famille sans porteur vivant dans `roster`.
-static func free_heirlooms(extras: Dictionary, roster: Array) -> Array:
-	var ids: Dictionary = {}
-	for u in roster:
-		ids[(u as Unit).id] = true
+## Objets de famille encore jamais remis (`holder < 0`). Un objet de famille n'est matérialisé qu'une seule fois.
+static func free_heirlooms(extras: Dictionary, _roster: Array) -> Array:
 	var out: Array = []
 	for h in state(extras)["heirlooms"]:
-		if not ids.has(int(h["holder"])):
+		if int(h["holder"]) < 0:
 			out.append(h)
 	return out
+
+
+## `u` a-t-il déjà reçu un objet de famille (même s'il l'a ensuite rangé dans la réserve) ?
+static func has_received(extras: Dictionary, u: Unit) -> bool:
+	for h in state(extras)["heirlooms"]:
+		if int(h["holder"]) == u.id:
+			return true
+	return false
 
 
 ## Objet de famille que `u` porte encore (même clé dans la bonne pièce), ou {}.
@@ -204,7 +209,7 @@ static func held_by(extras: Dictionary, u: Unit) -> Dictionary:
 static func eligible_heirs(extras: Dictionary, roster: Array, h: Dictionary) -> Array:
 	var out: Array = []
 	for u in roster:
-		if (u as Unit).background == str(h["bg"]) and held_by(extras, u).is_empty() and Loot.can_equip(u, h["item"]):
+		if (u as Unit).background == str(h["bg"]) and held_by(extras, u).is_empty() and not has_received(extras, u) and Loot.can_equip(u, h["item"]):
 			out.append(u)
 	return out
 
@@ -216,6 +221,9 @@ static func bestow(extras: Dictionary, id: int, heir: Unit, roster: Array) -> Di
 	var h: Dictionary = heirloom_by_id(extras, id)
 	if h.is_empty() or not free_heirlooms(extras, roster).has(h):
 		res["msg"] = "Cet objet de famille a déjà un porteur."
+		return res
+	if not held_by(extras, heir).is_empty() or has_received(extras, heir):
+		res["msg"] = "%s porte déjà un objet de famille." % heir.unit_name
 		return res
 	if heir.background != str(h["bg"]):
 		res["msg"] = "Seul un homme de la même origine (%s) peut le porter." % str(h["bg"])

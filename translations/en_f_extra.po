@@ -47,3 +47,39 @@ msgstr "Confident"
 
 msgid "La caisse ne couvrira pas la solde de demain (%d couronnes pour %d) : trouvez un contrat ou des hommes partiront."
 msgstr "The strongbox will not cover tomorrow's pay (%d crowns for %d): find a contract or men will leave."
+
+msgid "Remplir les carquois (réserve)"
+msgstr "Refill quivers (reserve)"
+
+msgid "Réparer armures, armes et boucliers (0 couronnes)"
+msgstr "Repair armor, weapons, and shields (0 crowns)"
+
+msgid "Déjà transmis."
+msgstr "Already bestowed."
+
+msgid "Sauvegarde impossible"
+msgstr "Save failed"
+
+msgid "Vos mots tombent à plat ; trop peu nombreux pour partir seul, %s reste à contrecœur."
+msgstr "Your words fall flat; too few to leave alone, %s stays reluctantly."
+
+msgid "%s hésite puis demeure : la compagnie est trop réduite pour se séparer."
+msgstr "%s hesitates then stays: the company is too small to split."
+
+msgid "Le sac est plein."
+msgstr "The bag is full."
+
+msgid "%s porte déjà un objet de famille."
+msgstr "%s already carries an heirloom."
+
+msgid "dossier refusé (lien symbolique)."
+msgstr "folder rejected (symbolic link)."
+
+msgid "mod.json : lien symbolique refusé."
+msgstr "mod.json: symbolic link rejected."
+
+msgid "%s : lien symbolique refusé (fichier ignoré)."
+msgstr "%s: symbolic link rejected (file skipped)."
+
+msgid "Carquois remplis depuis la réserve (+%d)."
+msgstr "Quivers refilled from reserve (+%d)."

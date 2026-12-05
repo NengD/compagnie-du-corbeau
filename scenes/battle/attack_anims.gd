@@ -75,7 +75,9 @@ static func play(board: BoardView, a: Unit, d: Unit, hit: bool, ability: String 
 			var wait: float = UnitView.impact_delay(kind)
 			if wait > 0.0:
 				await board.get_tree().create_timer(wait * sp).timeout
-		if not hit and dv != null:
+				if not is_instance_valid(board) or not board.is_inside_tree():
+					return
+		if not hit and is_instance_valid(dv) and dv.is_inside_tree():
 			dv.parry(-dir)  # esquive du tir manqué
 		if ex:
 			_expert_trail(board, pa + CHEST, end, expert_color(kind), sp)
@@ -86,7 +88,9 @@ static func play(board: BoardView, a: Unit, d: Unit, hit: bool, ability: String 
 		if ex:
 			av.squash()
 	await board.get_tree().create_timer(UnitView.impact_delay(kind) * sp).timeout
-	if not hit and dv != null:
+	if not is_instance_valid(board) or not board.is_inside_tree():
+		return
+	if not hit and is_instance_valid(dv) and dv.is_inside_tree():
 		dv.parry(dir)  # coup manqué : parade du bouclier ou esquive
 	match kind:
 		"thrust":

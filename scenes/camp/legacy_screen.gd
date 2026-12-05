@@ -103,9 +103,10 @@ static func build_family(modal: ModalOverlay, rebuild: Callable) -> void:
 	for h in hls:
 		var card := UiKit.card(inner)
 		card.add_child(UiKit.label("%s · %s" % [str(h["name"]), Legacy.bonus_text(h)], 15, GameTheme.INK, true))
-		var holder: Unit = Game.member(int(h["holder"]))
-		if holder != null:
-			card.add_child(UiKit.sub("Porté par %s." % holder.unit_name, 13))
+		var holder_id: int = int(h["holder"])
+		if holder_id >= 0:
+			var holder: Unit = Game.member(holder_id)
+			card.add_child(UiKit.sub("Porté par %s." % holder.unit_name if holder != null else "Déjà transmis.", 13))
 			continue
 		card.add_child(UiKit.sub("À remettre à un homme de la même origine (%s)." % str(h["bg"]), 13))
 		var flow := HFlowContainer.new()

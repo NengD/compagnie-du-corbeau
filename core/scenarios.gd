@@ -94,21 +94,23 @@ static func goal_text(key: String) -> String:
 	return "%s : %d" % [str(g.get("label", "Objectif")), int(g.get("target", 0))]
 
 
-## Chasseurs de primes : toute offre devient une chasse au chef (sauf les contrats d'arc), prime majorée.
-static func adjust_contracts(extras: Dictionary, contracts: Array) -> void:
+## Chasseurs de primes : toute offre devient une chasse au chef (sauf les contrats d'arc, de défense ou légendaires), prime majorée.
+static func adjust_contracts(extras: Dictionary, contracts: Array, world: World = null) -> void:
 	var key: String = active(extras)
 	if key == FREE or not bool(data(key)["hunt_only"]):
 		return
 	var mult: float = float(data(key)["hunt_pay"])
 	for c in contracts:
-		if c.has("arc"):
+		var tc: String = str(c.get("type_contract", "kill"))
+		if c.has("arc") or c.has("leg") or tc == "legend":
 			continue
-		if str(c.get("type_contract", "kill")) == "hunt":
+		if tc == "hunt":
 			c["pay"] = _round5(float(c["pay"]) * mult)
 			continue
 		var type: String = str(c.get("type", "b"))
 		if not Data.FACTION_LEADER.has(type):
 			continue
+		var needs_target: bool = Contracts.is_transport(c) or tc == "defense" or c.has("def") or str(c.get("battle_type", "")) == "defense"
 		var r := RandomNumberGenerator.new()
 		r.seed = int(c.get("pay", 0)) * 31 + int(c.get("d", 1)) * 7 + str(c.get("title", "")).hash() % 9973
 		var leader: String = str(Data.FACTION_LEADER[type])
@@ -118,8 +120,17 @@ static func adjust_contracts(extras: Dictionary, contracts: Array) -> void:
 		c["desc"] = str(Contracts.pick(ContractTexts.HUNT, r)) % str(Data.FOE[leader]["n"]).to_lower()
 		c["foes"] = Contracts.hunt_foes(type, d)
 		c["pay"] = _round5(float(c["pay"]) * 1.4 * mult)
-		for k in ["dest_id", "ambush_at", "ambush_done"]:
+		for k in ["dest_id", "ambush_at", "ambush_done", "caravan", "def"]:
 			c.erase(k)
+		if needs_target and world != null:
+			var origin := Vector2(float(c.get("ox", 0.0)), float(c.get("oy", 0.0)))
+			var target: Vector2 = world.random_target(origin, world.target_lo, world.target_hi)
+			if target != Vector2.ZERO:
+				c["tx"] = target.x
+				c["ty"] = target.y
+				c["biome"] = world.biome_at(target)
+				c["target_name"] = str(Contracts.pick(Data.TARGET_NAMES[type], r))
+				c["days"] = maxi(1, int(ceil(origin.distance_to(target) / World.DAY_PX)))
 		c["battle_type"] = Contracts.battle_type_for(c)
 
 

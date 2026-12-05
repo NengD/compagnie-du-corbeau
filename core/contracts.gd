@@ -194,7 +194,7 @@ static func battle_type_for(c: Dictionary) -> String:
 
 ## Rend un contrat lu depuis du JSON utilisable (nombres entiers / flottants).
 static func normalize(c: Dictionary) -> Dictionary:
-	var cc: Dictionary = c.duplicate()
+	var cc: Dictionary = c.duplicate(true)
 	for k in ["d", "days", "pay", "arc_step", "wave", "renown"]:
 		if cc.has(k):
 			cc[k] = int(c[k])

@@ -90,6 +90,10 @@ static func load_mod(root: String, dir_name: String, disabled: bool = false) -> 
 	rep["warnings"] = []
 	rep["enabled"] = not disabled
 	var base: String = root.path_join(dir_name)
+	if _has_symlink(root, dir_name):
+		return _fail(rep, "dossier refusé (lien symbolique).")
+	if _has_symlink(base, "mod.json"):
+		return _fail(rep, "mod.json : lien symbolique refusé.")
 	var man: Dictionary = read_json(base.path_join("mod.json"), ModsData.MAX_MANIFEST_BYTES)
 	if not bool(man["ok"]):
 		return _fail(rep, "mod.json : %s" % man["err"])
@@ -106,6 +110,9 @@ static func load_mod(root: String, dir_name: String, disabled: bool = false) -> 
 	var files: Array = _file_list(m, base, rep)
 	var bucket: Dictionary = _empty_content()
 	for rel in files:
+		if _has_symlink(base, str(rel)):
+			_warn(rep, "%s : lien symbolique refusé (fichier ignoré)." % rel)
+			continue
 		var path: String = base.path_join(str(rel))
 		var res: Dictionary = read_json(path, ModsData.MAX_FILE_BYTES)
 		if not bool(res["ok"]):
@@ -164,7 +171,7 @@ static func _file_list(m: Dictionary, base: String, rep: Dictionary) -> Array:
 			for f in m["files"]:
 				if typeof(f) != TYPE_STRING or not safe_rel_path(str(f)):
 					_warn(rep, "mod.json : chemin refusé « %s » (relatif, sans « .. », se terminant par .json)." % _text(f, 60))
-				elif str(f) == "mod.json":
+				elif str(f).to_lower() == "mod.json":
 					continue
 				elif not out.has(str(f)):
 					out.append(str(f))
@@ -174,7 +181,7 @@ static func _file_list(m: Dictionary, base: String, rep: Dictionary) -> Array:
 			return out
 	var names: Array = []
 	for f in DirAccess.get_files_at(base):
-		if str(f).to_lower().ends_with(".json") and str(f) != "mod.json" and safe_rel_path(str(f)):
+		if str(f).to_lower().ends_with(".json") and str(f).to_lower() != "mod.json" and safe_rel_path(str(f)):
 			names.append(str(f))
 	names.sort()
 	if names.size() > ModsData.MAX_FILES_PER_MOD:
@@ -202,6 +209,21 @@ static func safe_rel_path(rel: String) -> bool:
 		if not ok:
 			return false
 	return true
+
+
+## Vrai si l'un des segments de `rel` sous `root` est un lien symbolique.
+static func _has_symlink(root: String, rel: String) -> bool:
+	var cur: String = root
+	for p in rel.split("/"):
+		if p == "":
+			continue
+		var d: DirAccess = DirAccess.open(cur)
+		if d == null:
+			return false
+		if d.is_link(p):
+			return true
+		cur = cur.path_join(p)
+	return false
 
 
 # --- Lecture JSON ---

@@ -42,6 +42,7 @@ var _details_btn: Button
 var _legend_btn: Button
 var _styled: Array = []  ## [Control, "panel"|"round"|"pri"] à restyler quand « Interface illustrée » change
 var _last_time_key: String = ""
+var _last_pill_sig: String = ""
 
 
 ## Pastille « icône + valeur ».
@@ -118,6 +119,7 @@ func _panel(parent: Node) -> PanelContainer:
 
 func _round_button(kind: String, tip: String, px: int = BTN, toggle: bool = false) -> Button:
 	var b := UiKit.button("")
+	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(px, px)
 	b.tooltip_text = tip
 	b.toggle_mode = toggle
@@ -230,6 +232,7 @@ func _build_pill() -> void:
 	v.add_child(_pill_line)
 	_pill_box.add_child(v)
 	var go := UiKit.button("Aller", "pri", true)
+	go.focus_mode = Control.FOCUS_NONE
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go.tooltip_text = "Marcher vers le lieu du contrat"
 	go.pressed.connect(func() -> void: contract_go_pressed.emit())
@@ -315,8 +318,14 @@ func refresh_pill() -> void:
 	var ac: Dictionary = Game.active_contract
 	_pill.visible = not ac.is_empty()
 	if ac.is_empty():
+		_last_pill_sig = ""
 		return
-	var pts: Array[Vector2] = Game.world.find_path(Game.world.player_pos, Game.contract_target())
+	var target: Vector2 = Game.contract_target()
+	var sig: String = "%s|%s|%s|%d|%s|%s" % [str(Game.world.player_pos.round()), str(target.round()), str(ac["title"]), int(ac["pay"]), str(ac["target_name"]), str(ac.get("type_contract", "kill"))]
+	if sig == _last_pill_sig:
+		return
+	_last_pill_sig = sig
+	var pts: Array[Vector2] = Game.world.find_path(Game.world.player_pos, target)
 	var kind_name: String = {"kill": "Éliminer", "hunt": "Chasse", "escort": "Escorte", "delivery": "Livraison", "defense": "Défense", "legend": "Légendaire"}.get(str(ac.get("type_contract", "kill")), "Éliminer")
 	_pill_title.text = str(ac["title"])
 	_pill_title.tooltip_text = str(ac["title"])

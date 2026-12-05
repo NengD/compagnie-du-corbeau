@@ -137,6 +137,12 @@ func _ready() -> void:
 		st.connect("changed", _on_quality_changed)
 
 
+func _exit_tree() -> void:
+	var st: Node = get_node_or_null("/root/Settings")
+	if st != null and st.has_signal("changed") and st.is_connected("changed", _on_quality_changed):
+		st.disconnect("changed", _on_quality_changed)
+
+
 ## Réglages graphiques modifiés pendant la bataille : sol, ombres, météo et décalcomanies sont redessinés tout de suite.
 func _on_quality_changed() -> void:
 	if state == null or not is_inside_tree():
@@ -234,6 +240,10 @@ func refresh_units() -> void:
 			v.clear_arrows()
 		if u.side == "e" and not _visible_to_player(u):
 			v.visible = false
+	for h in state.cells:
+		var obj: Variant = state.cells[h].get("obj")
+		if obj is Dictionary and str((obj as Dictionary).get("kind", "")) == "fire":
+			add_ash(h)
 	_update_night()
 	_floor.queue_redraw()
 	_anim.queue_redraw()
@@ -279,18 +289,23 @@ func _process(delta: float) -> void:
 		_ta += delta
 	if _acc >= ANIM_STEP:
 		_acc = 0.0
-		if ambient or _has_objects():
+		var lit: bool = _has_animated_objects()
+		if ambient or lit:
 			_anim.queue_redraw()
-		_glow.queue_redraw()
+		if lit:
+			_glow.queue_redraw()
 		if _night_on:
 			_update_night()
 
 
-## Y a-t-il un objet animé (feu, torche…) sur le plateau ? (seul cas où le décor se redessine sans ambiance)
-func _has_objects() -> bool:
+## Y a-t-il un objet animé (feu, torche) sur le plateau ? (seul cas où le décor/halo se redessine sans ambiance)
+func _has_animated_objects() -> bool:
 	for h in state.cells:
-		if state.cells[h].get("obj") is Dictionary:
-			return true
+		var obj: Variant = state.cells[h].get("obj")
+		if obj is Dictionary:
+			var k: String = str((obj as Dictionary).get("kind", ""))
+			if k == "fire" or k == "torch":
+				return true
 	return false
 
 
@@ -382,7 +397,7 @@ func add_ash(h: Vector2i) -> void:
 
 ## Heure, saison et région du contrat -> ombres et particules d'ambiance (purement visuel ; sans partie : valeurs par défaut).
 func _setup_ambience(s: BattleState, sd: int) -> void:
-	var g: Node = get_node_or_null("/root/Game")
+	var g: Node = get_node_or_null("/root/Game") if is_inside_tree() else null
 	var day: int = int(g.get("day")) if g != null and g.get("day") != null else 1
 	var frac: float = float(g.get("day_fraction")) if g != null and g.get("day_fraction") != null else 0.3
 	_sun = BoardLife.sun(frac, bool(s.get("night")))
@@ -862,7 +877,6 @@ func _paint_object(l: Node2D, p: Vector2, obj: Dictionary, h: Vector2i) -> void:
 			l.draw_line(p + Vector2(-8, 2), p + Vector2(9, 7), Color("4a3524"), 3.0)
 			_draw_flame(l, p + Vector2(0, 3), 1.0 if not is_raining() else 0.35)
 			_draw_smoke(l, p + Vector2(0, -6), 1.0 if not is_raining() else 1.6)
-			add_ash(h)
 		"torch":
 			l.draw_line(p + Vector2(0, 11), p + Vector2(0, -8), OL, 4.0)
 			l.draw_line(p + Vector2(0, 11), p + Vector2(0, -8), Color("6a4a2a"), 2.4)

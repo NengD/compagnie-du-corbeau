@@ -65,7 +65,10 @@ static func fail(msg: String) -> Dictionary:
 # --- Lecture / écriture d'un emplacement ---
 
 static func bag_index(slot: String) -> int:
-	return slot.substr(3).to_int() if slot.begins_with("bag") else -1
+	if not slot.begins_with("bag"):
+		return -1
+	var tail: String = slot.substr(3)
+	return tail.to_int() if tail.is_valid_int() else -1
 
 
 ## L'objet qui se trouve dans l'emplacement ({} si vide). Les pièces portées sont reconstruites avec leur usure / armure actuelles.
@@ -125,7 +128,9 @@ static func _take(stash: Array, loc: Dictionary) -> Dictionary:
 			u.shield_q = 0
 			u.shield_wall = false
 		_:
-			u.bag[bag_index(slot)] = {}
+			var b: int = bag_index(slot)
+			if b >= 0 and b < u.bag.size():
+				u.bag[b] = {}
 	return it
 
 
@@ -160,7 +165,9 @@ static func _put(stash: Array, loc: Dictionary, it: Dictionary) -> void:
 			u.shield_q = Loot.grade_of(it)
 			u.shield_dur = Loot.dur_of(it) if it.has("dur") else -1
 		_:
-			u.bag[bag_index(slot)] = it
+			var b: int = bag_index(slot)
+			if b >= 0 and b < u.bag.size():
+				u.bag[b] = it
 
 
 ## L'emplacement accepte-t-il ce genre d'objet ?
@@ -171,7 +178,7 @@ static func accepts(slot: String, it: Dictionary) -> bool:
 			return true
 		"head", "body", "arms", "legs", "weapon", "shield":
 			return k == slot
-	return k == "weapon" or k == "shield" or k == "tool"  # sac
+	return slot.begins_with("bag") and bag_index(slot) >= 0 and (k == "weapon" or k == "shield" or k == "tool")  # sac
 
 
 ## Raison pour laquelle `it` ne peut pas aller dans cet emplacement, "" si c'est permis.
@@ -190,7 +197,7 @@ static func _snap(u: Unit) -> Dictionary:
 	if u == null:
 		return {}
 	return {"weapon": u.weapon, "weapon_dur": u.weapon_dur, "weapon_kills": u.weapon_kills, "shield": u.shield, "shield_dur": u.shield_dur, "head": u.head,
-		"body": u.body, "arm_h": u.arm_h, "arm_b": u.arm_b, "arms": u.arms, "legs": u.legs, "arm_a": u.arm_a, "arm_l": u.arm_l, "arms_q": u.arms_q, "legs_q": u.legs_q, "weapon_q": u.weapon_q, "shield_q": u.shield_q, "head_q": u.head_q, "body_q": u.body_q, "ammo": u.ammo, "shield_kind": u.shield_kind, "quiver": u.quiver, "shield_wall": u.shield_wall, "bag": u.bag.duplicate(true)}
+		"body": u.body, "arm_h": u.arm_h, "arm_b": u.arm_b, "arms": u.arms, "legs": u.legs, "arm_a": u.arm_a, "arm_l": u.arm_l, "arms_q": u.arms_q, "legs_q": u.legs_q, "weapon_q": u.weapon_q, "shield_q": u.shield_q, "head_q": u.head_q, "body_q": u.body_q, "ammo": u.ammo, "shield_kind": u.shield_kind, "quiver": u.quiver, "ammo_kind": u.ammo_kind, "shield_wall": u.shield_wall, "bag": u.bag.duplicate(true)}
 
 
 static func _restore(u: Unit, s: Dictionary) -> void:
@@ -230,10 +237,14 @@ static func move(stash: Array, from: Dictionary, to: Dictionary, cap: int = Data
 			displaced.append(sh)
 			notes.append("Le bouclier est rangé dans la réserve.")
 		_put(stash, to, it)
+		if str(to["slot"]) == "weapon":
+			tu.on_weapon_changed(str(su2.get("weapon", "")))
 		if not prev.is_empty():
 			var back: bool = not is_stash(from) and why_not(from, prev) == ""
 			if back:
 				_put(stash, from, prev)
+				if str(from["slot"]) == "weapon":
+					(from["u"] as Unit).on_weapon_changed(str(su1.get("weapon", "")))
 			else:
 				displaced.append(prev)
 	stash.append_array(displaced)
@@ -246,14 +257,18 @@ static func move(stash: Array, from: Dictionary, to: Dictionary, cap: int = Data
 	return ok(" ".join(notes))
 
 
-## Emplacement naturel de l'objet pour `u` : tête, corps, bras, jambes, arme, bouclier (sac si le bouclier est interdit), "" si rien.
+## Emplacement naturel de l'objet pour `u` : tête, corps, bras, jambes, arme, bouclier (sac si le bouclier est interdit), outil (sac), "" si rien.
 static func auto_slot(u: Unit, it: Dictionary) -> String:
 	var k: String = str(it["kind"])
+	if k == "tool":
+		var ft: int = bag_free_slot(u)
+		return "bag%d" % ft if ft >= 0 else ""
 	if k != "shield":
 		return k
 	if bool(u.weapon_data()["h1"]):
 		return "shield"
-	return "bag%d" % bag_free_slot(u) if bag_free_slot(u) >= 0 else ""
+	var fs: int = bag_free_slot(u)
+	return "bag%d" % fs if fs >= 0 else ""
 
 
 static func bag_free_slot(u: Unit) -> int:
@@ -267,8 +282,11 @@ static func bag_free_slot(u: Unit) -> int:
 static func equip(stash: Array, u: Unit, index: int, cap: int = Data.STASH_SIZE) -> Dictionary:
 	if index < 0 or index >= stash.size():
 		return fail("Objet introuvable.")
-	var slot: String = auto_slot(u, stash[index])
+	var it: Dictionary = stash[index]
+	var slot: String = auto_slot(u, it)
 	if slot == "":
+		if str(it.get("kind", "")) == "tool":
+			return fail("Le sac est plein.")
 		return fail("Une arme à deux mains interdit le bouclier (et le sac est plein).")
 	return move(stash, in_stash(index), at(u, slot), cap)
 

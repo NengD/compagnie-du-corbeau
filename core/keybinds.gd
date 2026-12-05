@@ -125,7 +125,9 @@ static func spec_matches(spec: int, ke: InputEventKey) -> bool:
 		return true  # touche modificatrice seule (ex. Maj de la caméra) : sa propre pression ne compte pas
 	if ke.ctrl_pressed != ((spec & CTRL) != 0) or ke.alt_pressed != ((spec & ALT) != 0) or ke.meta_pressed:
 		return false
-	return (spec & SHIFT) == 0 or ke.shift_pressed
+	if code == KEY_QUESTION:
+		return (spec & SHIFT) == 0 or ke.shift_pressed
+	return ke.shift_pressed == ((spec & SHIFT) != 0)
 
 
 ## Vrai si l'événement (une touche pressée) correspond à l'action.
@@ -160,11 +162,16 @@ static func is_held(action: String) -> bool:
 	for s in keys_of(action):
 		var spec: int = int(s)
 		var code: int = spec & CODE_MASK
-		if (spec & PHYS) != 0:
-			if Input.is_physical_key_pressed(code as Key):
-				return true
-		elif Input.is_key_pressed(code as Key):
+		var down: bool = Input.is_physical_key_pressed(code as Key) if (spec & PHYS) != 0 else Input.is_key_pressed(code as Key)
+		if not down:
+			continue
+		if _is_modifier_code(code):
 			return true
+		if Input.is_key_pressed(KEY_CTRL) != ((spec & CTRL) != 0) or Input.is_key_pressed(KEY_ALT) != ((spec & ALT) != 0) or Input.is_key_pressed(KEY_META):
+			continue
+		if (spec & SHIFT) != 0 and not Input.is_key_pressed(KEY_SHIFT):
+			continue
+		return true
 	return false
 
 
@@ -300,6 +307,21 @@ static func is_reserved(spec: int, action: String) -> bool:
 	return false
 
 
+## Normalise une touche physique en son code logique pour détecter les conflits PHYS <-> logique.
+static func _norm_spec(spec: int) -> int:
+	var code: int = spec & CODE_MASK
+	var mods: int = spec & MOD_MASK
+	if (spec & PHYS) != 0 and DisplayServer.get_name() != "headless" and not (code >= KEY_0 and code <= KEY_9):
+		var k: int = DisplayServer.keyboard_get_keycode_from_physical(code as Key)
+		if k != 0:
+			code = k & CODE_MASK
+	return code | mods
+
+
+static func _specs_conflict(a: int, b: int) -> bool:
+	return a == b or _norm_spec(a) == _norm_spec(b)
+
+
 ## Actions (autres que `action`) qui utilisent déjà cette touche dans un contexte commun.
 static func conflicts(action: String, spec: int) -> Array:
 	var out: Array = []
@@ -307,7 +329,7 @@ static func conflicts(action: String, spec: int) -> Array:
 		if other == action or not _share_context(action, other) or _allowed_pair(action, other):
 			continue
 		for s in keys_of(other):
-			if int(s) == spec:
+			if _specs_conflict(int(s), spec):
 				out.append(other)
 				break
 	return out
@@ -322,8 +344,10 @@ static func find_conflicts() -> Array:
 			if not _share_context(ids[i], ids[j]) or _allowed_pair(ids[i], ids[j]):
 				continue
 			for s in keys_of(ids[i]):
-				if keys_of(ids[j]).has(s):
-					out.append([ids[i], ids[j], int(s)])
+				for s2 in keys_of(ids[j]):
+					if _specs_conflict(int(s), int(s2)):
+						out.append([ids[i], ids[j], int(s)])
+						break
 	return out
 
 
@@ -349,8 +373,14 @@ static func assign(action: String, index: int, spec: int, swap: bool = false) ->
 		for other in cf:
 			var ok: Array = keys_of(str(other))
 			var at: int = ok.find(spec)
-			ok[at] = old
-			overrides[str(other)] = ok
+			if at < 0:
+				for k in ok.size():
+					if _specs_conflict(int(ok[k]), spec):
+						at = k
+						break
+			if at >= 0:
+				ok[at] = old
+				overrides[str(other)] = ok
 	if index < cur.size():
 		cur[index] = spec
 	else:
