@@ -162,6 +162,7 @@ Les identifiants de code (variables, fonctions, fichiers) sont en anglais.
   (cavalier brigand à cheval) et **poses d'animation** (`scenes/ui/figure.gd`, `scenes/battle/unit_view.gd`, `scenes/battle/attack_anims.gd`) ; **carte vivante** (`scenes/map/map_life.gd` : caravanes,
   armées, fumées…), **cartes de contrat** illustrées (`scenes/camp/contract_card.gd`), **plateau animé** (`scenes/battle/board_life.gd`), icônes d'objets harmonisées (`tools/harmonize_item_icons.py`).
 - **Viabilité des départs (0.7.1)** : chaque départ (partie libre et scénarios) doit laisser au moins 7 jours de solde (`tests/suites/suite_viabilite.gd`) ; « Compagnie de nobles » : 900 couronnes, solde ≈ 106/jour ; avertissement « La caisse ne couvrira pas la solde de demain » avant la première désertion (`Game._gold_warned`).
+- **Audit technique et stabilité (0.7.2)** : correctifs critiques, majeurs et mineurs issus de l'audit complet (captifs, outils en sac, `TurnUndo`, objets de famille, territoires, gardes `await`/timers, modales/raccourcis, audio, mods, performances et traductions anglaises associées).
 - **Publication** : `.github/workflows/release.yml` (étiquette `v*` -> tests, exports Windows et Linux, zips via `tools/package_release.py`, Release GitHub), voir `docs/publier.md`. Interface adaptative :
   `scenes/ui/fit_box.gd`, `ModalOverlay` s'ajuste seul, `tools/audit_responsive.gd` (échelles 75-150 %, `--scale`, `--locale en`).
 - Tests modulaires : `tests/suites/suite_*.gd` (voir `tests/suites/README.md`) chargés par `tests/run_tests.gd`.
